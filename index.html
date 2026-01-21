@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Midnight City Runner</title>
+
+<style>
+body {
+  margin: 0;
+  background: radial-gradient(circle at top, #020617, #000);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 100vh;
+  font-family: Arial, sans-serif;
+  color: white;
+  overflow: hidden;
+}
+
+canvas {
+  border-radius: 18px;
+  box-shadow: 0 0 40px #38bdf8;
+}
+
+/* SHOP LOGO BUTTON */
+.shop-btn {
+  position: absolute;
+  top: 15px;
+  right: 15px;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #6366f1, #22d3ee);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 0 15px #38bdf8;
+  font-size: 20px;
+}
+
+/* OVERLAY */
+.overlay {
+  position: absolute;
+  text-align: center;
+}
+
+button {
+  padding: 10px 16px;
+  border: none;
+  border-radius: 10px;
+  background: #6366f1;
+  color: white;
+  cursor: pointer;
+  margin: 5px;
+}
+</style>
+</head>
+
+<body>
+
+<canvas id="game" width="360" height="600"></canvas>
+<div class="shop-btn" onclick="openShop()">🛍️</div>
+<div class="overlay" id="overlay"></div>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+const overlay = document.getElementById("overlay");
+
+const lanes = [70, 160, 250];
+
+/* 🔥 12 SKINS */
+const skins = [
+  { id: 0, name: "Neon Blue", color: "#22d3ee", price: 0 },
+  { id: 1, name: "Pink Flash", color: "#f472b6", price: 250 },
+  { id: 2, name: "Purple Pulse", color: "#a78bfa", price: 450 },
+  { id: 3, name: "Mint Glow", color: "#34d399", price: 650 },
+  { id: 4, name: "Sunset", color: "#fb923c", price: 850 },
+  { id: 5, name: "Cyber Red", color: "#ef4444", price: 1100 },
+  { id: 6, name: "Ice White", color: "#e5e7eb", price: 1400 },
+  { id: 7, name: "Galaxy", color: "#818cf8", price: 1700 },
+  { id: 8, name: "Electric Lime", color: "#a3e635", price: 2000 },
+  { id: 9, name: "Rose Gold", color: "#fda4af", price: 2400 },
+  { id:10, name: "Midnight", color: "#0f172a", price: 2800 },
+  { id:11, name: "Ultra Cyan", color: "#06b6d4", price: 3200 }
+];
+
+/* SAVE DATA */
+let data = JSON.parse(localStorage.getItem("runnerData")) || {
+  coins: 0,
+  unlocked: [0],
+  selected: 0
+};
+
+let player, obstacles, rain, speed, score, gameOver;
+
+function resetGame() {
+  player = { lane: 1, y: 480, w: 30, h: 50 };
+  obstacles = [];
+  rain = Array.from({ length: 60 }, () => ({
+    x: Math.random() * canvas.width,
+    y: Math.random() * canvas.height,
+    v: 4 + Math.random() * 4
+  }));
+  speed = 4;
+  score = 0;
+  gameOver = false;
+  overlay.innerHTML = "";
+}
+
+resetGame();
+
+/* CONTROLS */
+document.addEventListener("keydown", e => {
+  if (e.key === "ArrowLeft" && player.lane > 0) player.lane--;
+  if (e.key === "ArrowRight" && player.lane < 2) player.lane++;
+  if (e.key === " " && gameOver) resetGame();
+});
+
+/* OBSTACLES */
+setInterval(() => {
+  if (!gameOver) {
+    obstacles.push({ lane: Math.floor(Math.random() * 3), y: -60 });
+  }
+}, 900);
+
+/* BACKGROUND */
+function drawCity() {
+  ctx.fillStyle = "#020617";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  for (let i = 0; i < 14; i++) {
+    ctx.fillStyle = "rgba(56,189,248,0.12)";
+    ctx.fillRect(i * 30, (score * 0.3) % 80, 18, canvas.height);
+  }
+
+  ctx.strokeStyle = "#38bdf8";
+  ctx.lineWidth = 2;
+  ctx.strokeRect(40, 0, 280, canvas.height);
+
+  ctx.fillStyle = "rgba(56,189,248,0.08)";
+  lanes.forEach(x => ctx.fillRect(x - 25, 0, 50, canvas.height));
+}
+
+/* RAIN */
+function drawRain() {
+  ctx.strokeStyle = "rgba(148,163,184,0.6)";
+  rain.forEach(r => {
+    ctx.beginPath();
+    ctx.moveTo(r.x, r.y);
+    ctx.lineTo(r.x, r.y + 10);
+    ctx.stroke();
+    r.y += r.v;
+    if (r.y > canvas.height) r.y = -10;
+  });
+}
+
+/* PLAYER */
+function drawPlayer() {
+  ctx.shadowBlur = 25;
+  ctx.shadowColor = skins[data.selected].color;
+  ctx.fillStyle = skins[data.selected].color;
+  ctx.fillRect(lanes[player.lane] - 15, player.y, player.w, player.h);
+  ctx.shadowBlur = 0;
+}
+
+/* OBSTACLES */
+function drawObstacles() {
+  ctx.shadowBlur = 20;
+  ctx.shadowColor = "#fb7185";
+  ctx.fillStyle = "#fb7185";
+
+  obstacles.forEach(o => {
+    o.y += speed;
+    ctx.fillRect(lanes[o.lane] - 20, o.y, 40, 60);
+
+    if (
+      o.y + 60 > player.y &&
+      o.y < player.y + player.h &&
+      o.lane === player.lane
+    ) gameOver = true;
+  });
+
+  ctx.shadowBlur = 0;
+  obstacles = obstacles.filter(o => o.y < canvas.height + 80);
+}
+
+/* UI */
+function drawUI() {
+  ctx.fillStyle = "white";
+  ctx.font = "16px Arial";
+  ctx.fillText("Score: " + score, 20, 30);
+  ctx.fillText("Coins: " + Math.floor(data.coins), 20, 50);
+}
+
+/* SHOP */
+function openShop() {
+  let html = `<h2>Skins Shop</h2><p>Coins: ${Math.floor(data.coins)}</p>`;
+  skins.forEach(s => {
+    const unlocked = data.unlocked.includes(s.id);
+    html += `
+      <button onclick="buySkin(${s.id})">
+        ${s.name} ${unlocked ? "✓" : "🪙 " + s.price}
+      </button>
+    `;
+  });
+  html += `<br><button onclick="closeShop()">Close</button>`;
+  overlay.innerHTML = html;
+}
+
+function buySkin(id) {
+  const skin = skins.find(s => s.id === id);
+  if (data.unlocked.includes(id)) {
+    data.selected = id;
+  } else if (data.coins >= skin.price) {
+    data.coins -= skin.price;
+    data.unlocked.push(id);
+    data.selected = id;
+  }
+  saveData();
+  openShop();
+}
+
+function closeShop() {
+  overlay.innerHTML = "";
+}
+
+function saveData() {
+  localStorage.setItem("runnerData", JSON.stringify(data));
+}
+
+/* LOOP */
+function loop() {
+  drawCity();
+  drawRain();
+  drawPlayer();
+  drawObstacles();
+  drawUI();
+
+  if (!gameOver) {
+    score++;
+    data.coins += 0.15;
+    if (score % 400 === 0) speed += 0.5;
+    requestAnimationFrame(loop);
+  } else {
+    saveData();
+    overlay.innerHTML = `
+      <h2>Game Over</h2>
+      <p>Score: ${score}</p>
+      <button onclick="resetGame()">Play Again</button>
+    `;
+  }
+}
+
+loop();
+</script>
+
+</body>
+</html>
